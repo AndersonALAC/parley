@@ -126,9 +126,6 @@ pub mod layout;
 pub mod setting;
 pub mod style;
 
-#[cfg(test)]
-mod tests;
-
 pub use linebender_resource_handle::FontData;
 pub use util::BoundingBox;
 

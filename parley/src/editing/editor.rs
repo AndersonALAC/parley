@@ -96,6 +96,7 @@ where
     layout: Layout<T>,
     buffer: String,
     default_style: StyleSet<T>,
+    ranged_styles: Vec<(Range<usize>, Vec<StyleProperty<'static, T>>)>,
     #[cfg(feature = "accesskit")]
     layout_access: LayoutAccessibility,
     selection: Selection,
@@ -130,6 +131,7 @@ where
     pub fn new(font_size: f32) -> Self {
         Self {
             default_style: StyleSet::new(font_size),
+            ranged_styles: Vec::new(),
             buffer: String::default(),
             layout: Layout::default(),
             #[cfg(feature = "accesskit")]
@@ -1035,6 +1037,16 @@ where
         &mut self.default_style
     }
 
+    /// Replace byte-range styles supplied by the owning document model. The caller updates
+    /// ranges after edits. Selection, composition and glyphs continue to use this one layout.
+    pub fn set_ranged_styles(
+        &mut self,
+        styles: Vec<(Range<usize>, Vec<StyleProperty<'static, T>>)>,
+    ) {
+        self.ranged_styles = styles;
+        self.layout_dirty = true;
+    }
+
     /// Get the current default styles for this editor.
     pub fn get_styles(&self) -> &StyleSet<T> {
         &self.default_style
@@ -1231,6 +1243,14 @@ where
             layout_cx.ranged_builder(font_cx, &self.buffer, self.scale, self.quantize);
         for prop in self.default_style.inner().values() {
             builder.push_default(prop.to_owned());
+        }
+        for (range, properties) in &self.ranged_styles {
+            let range = range.start.min(self.buffer.len())..range.end.min(self.buffer.len());
+            if !range.is_empty() {
+                for property in properties {
+                    builder.push(property.to_owned(), range.clone());
+                }
+            }
         }
         if let Some(preedit_range) = &self.compose {
             builder.push(StyleProperty::Underline(true), preedit_range.clone());
